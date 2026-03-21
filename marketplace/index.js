@@ -115,7 +115,11 @@ app.delete("/api/items/:id", auth, (req, res) =>{
             return res.status(404).json({error:"Tovar ne naiden"})
         }
 
-
+        if (victim.userId !==req.user.id) {
+            return res.status(403).json({error:"Нельзя удалить не свой объект"})
+        }
+        db.prepare("DELETE FROM items WHERE id=?").run(id)
+        return res.status(200).json({error:"Успешно удалено"})
     } catch (error) {
         console.error(error)
         return res.status(500).json({error:"chto-to ne tak"})
@@ -126,7 +130,7 @@ app.get("/api/items", (req,res)=>{
     try{
         const items = db.prepare(
             "SELECT * FROM items ORDER BY creareAt DESC"
-        ).all
+        ).all()
         return res.status(200).json(items)
     } catch (err){
         console.error(err)
@@ -151,11 +155,11 @@ app.post("/api/items", auth, (req,res)=>{
 
         const info = db.prepare(`
             INSERT INTO items (title,description,price,imageUrl, userId, username, highestBid, bidCount)
-            VALUES(?,?,?,?,?, 'active', NULL, 0)
+            VALUES(?,?,?,?,?, ?, NULL, 0)
             `).run(title.trim(),description.trim(), parseFloat(price), imageUrl||null, req.user.id, req.user.username)
 
-        const newItem = db.get(info.lastInsertRowid)
-        return req.status(201).json(newItem)
+        const newItem = db.prepare("SELECT * FROM items WHERE id = ?").get(info.lastInsertRowid)
+        return res.status(201).json(newItem)
     } catch(err){
         console.error(err)
         return res.status(500).json({error:"Failed to fetch"})
